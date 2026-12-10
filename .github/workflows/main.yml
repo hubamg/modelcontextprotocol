@@ -84,4 +84,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package-lock.json
           git commit -m "fix(deps): resolve js-yaml 4.x to patched 4.3.2"
-          git push origin HEAD:refs/heads/security-repair/js-yaml-4.3.2"
+          git push origin HEAD:refs/heads/security-repair/js-yaml-4.3.2
