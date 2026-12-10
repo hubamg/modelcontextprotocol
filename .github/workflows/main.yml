@@ -20,6 +20,23 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      - name: Refresh lockfile on the js-yaml repair branch
+        if: github.ref == 'refs/heads/security-repair/js-yaml-4.3.2'
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Verify patched js-yaml resolution
+        if: github.ref == 'refs/heads/security-repair/js-yaml-4.3.2'
+        run: |
+          node <<'NODE'
+          const lock = require('./package-lock.json');
+          const found = Object.entries(lock.packages || {})
+            .filter(([path]) => (path === 'node_modules/js-yaml' || path.endsWith('/node_modules/js-yaml')) && String(lock.packages[path].version).startsWith('4.'));
+          if (!found.length || found.some(([, pkg]) => pkg.version !== '4.3.2')) {
+            throw new Error('js-yaml 4.x is not fully patched: ' + JSON.stringify(found));
+          }
+          console.log('Verified js-yaml 4.3.2 in', found.length, 'location(s).');
+          NODE
+
       - run: npm ci
 
       - name: Check TypeScript definitions
@@ -30,3 +47,41 @@ jobs:
 
       - name: Check schema.mdx files are up to date
         run: npm run check:schema:md
+
+      - name: Upload refreshed lockfile
+        if: github.ref == 'refs/heads/security-repair/js-yaml-4.3.2'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: js-yaml-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+
+  commit-lockfile:
+    if: github.ref == 'refs/heads/security-repair/js-yaml-4.3.2'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repair branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: security-repair/js-yaml-4.3.2
+      - name: Download refreshed lockfile
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: js-yaml-lockfile
+          path: ./repair-artifact
+      - name: Commit lockfile if changed
+        run: |
+          set -euo pipefail
+          cp ./repair-artifact/package-lock.json ./package-lock.json
+          if git diff --quiet -- package-lock.json; then
+            echo "Lockfile already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "fix(deps): resolve js-yaml 4.x to patched 4.3.2"
+          git push origin HEAD:refs/heads/security-repair/js-yaml-4.3.2"
