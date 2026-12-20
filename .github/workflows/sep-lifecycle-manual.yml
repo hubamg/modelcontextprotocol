@@ -17,6 +17,7 @@ env:
 
 jobs:
   run-automation:
+    if: github.repository == 'modelcontextprotocol/modelcontextprotocol'
     runs-on: ubuntu-latest
     environment: sep-automation - production
     permissions:

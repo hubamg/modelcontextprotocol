@@ -23,6 +23,7 @@ defaults:
 
 jobs:
   build:
+    if: github.repository == 'modelcontextprotocol/modelcontextprotocol'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
